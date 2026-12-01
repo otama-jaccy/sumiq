@@ -416,13 +416,16 @@ Saved: https://redash.example.com/queries/123 (draft, 上書き)
   gave: the same name and the same SQL reuse the existing saved query, a
   different name creates a new one.
 - `--save-to <id>` overwrites an existing saved query, identified by the Redash
-  query ID at the end of the `Saved:` URL. `--save` is not required. The SQL and
+  query ID at the end of the `Saved:` URL. `--save` is not required (it may be
+  given too). The SQL and
   `apply_auto_limit` are replaced; the name changes only when `--name` is given.
   Other query options (such as parameters) are kept, and a draft stays a draft
   while a published query stays published (`(公開済み, 上書き)`).
 - `sumiq` refuses to overwrite, without changing anything, a query that does not
   carry the `sumiq` tag, is archived, or uses a data source other than `-d`.
-  Redash itself only lets the owner or an admin modify a query.
+  `sumiq` does not check who owns the query: Redash lets the owner or an admin
+  modify it, so with an admin API key `--save-to` can overwrite another user's
+  `sumiq`-tagged query.
 - The target is checked after the masked result has been printed, like any
   other save. If the overwrite fails, the result is still printed and `sumiq`
   exits non-zero.

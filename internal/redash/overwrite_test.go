@@ -251,6 +251,20 @@ func TestOverwrite_TimeoutIsOverwritePhase(t *testing.T) {
 	}
 }
 
+func TestOverwrite_FetchTimeoutSaysNotWritten(t *testing.T) {
+	f := &fakeOverwrite{t: t, get: func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }}
+	c := start(t, f, func(o *Options) { o.Timeout = 200 * time.Millisecond })
+
+	_, err := c.Overwrite(context.Background(), testOverwrite())
+	var timeoutErr *TimeoutError
+	if !errors.As(err, &timeoutErr) || timeoutErr.Phase != PhaseFetchQuery {
+		t.Fatalf("取得の段のタイムアウトになっていません: %v", err)
+	}
+	if f.postCount() != 0 {
+		t.Error("取得が打ち切られたのに更新しました")
+	}
+}
+
 func TestOverwrite_RejectsInvalidInput(t *testing.T) {
 	tests := []struct {
 		name   string

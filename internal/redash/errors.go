@@ -103,7 +103,9 @@ const (
 	PhaseSaveQuery Phase = "save_query"
 	// PhaseMarkDraft は作成済みの保存クエリを draft に更新する段（POST /api/queries/{id}）。
 	PhaseMarkDraft Phase = "mark_draft"
-	// PhaseOverwriteQuery は既存の保存クエリの取得・上書き（Client.Overwrite）。
+	// PhaseFetchQuery は上書き先の保存クエリの取得（GET /api/queries/{id}）。
+	PhaseFetchQuery Phase = "fetch_query"
+	// PhaseOverwriteQuery は既存の保存クエリの上書き（POST /api/queries/{id}）。
 	PhaseOverwriteQuery Phase = "overwrite_query"
 )
 
@@ -152,6 +154,9 @@ func (e *TimeoutError) Error() string {
 	case PhaseMarkDraft:
 		return fmt.Sprintf("Redash が %s 以内に draft への更新を終えませんでした。"+
 			"保存クエリは公開状態のまま残っている可能性があります", e.Timeout)
+	case PhaseFetchQuery:
+		return fmt.Sprintf("Redash が %s 以内に上書き先の保存クエリを返しませんでした。"+
+			"保存クエリは書き換えていません", e.Timeout)
 	case PhaseOverwriteQuery:
 		return fmt.Sprintf("Redash が %s 以内に保存クエリの上書きを終えませんでした。"+
 			"上書きされたかどうかは分かりません。Redash の画面で確認してください", e.Timeout)

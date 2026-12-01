@@ -82,20 +82,21 @@ func (c *Client) Overwrite(ctx context.Context, q OverwriteQuery) (*SavedQuery, 
 	execCtx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	saved, err := c.overwrite(execCtx, q)
+	saved, err := c.overwrite(ctx, execCtx, q)
 	if err != nil {
-		err = c.classifyContextErr(ctx, execCtx, PhaseOverwriteQuery, "", err)
 		return nil, fmt.Errorf("保存クエリ %d を上書きできませんでした: %w", q.ID, explainOverwriteErr(err))
 	}
 	return saved, nil
 }
 
-func (c *Client) overwrite(ctx context.Context, q OverwriteQuery) (*SavedQuery, error) {
+// overwrite は打ち切りを段ごとに分類する。取得の段の打ち切りは書き込み前なので、
+// 「上書きされたか分からない」とは言わない。
+func (c *Client) overwrite(parent, ctx context.Context, q OverwriteQuery) (*SavedQuery, error) {
 	target := c.resolve("api", "queries", strconv.FormatInt(q.ID, 10))
 
 	var cur fetchedQuery
 	if err := c.do(ctx, http.MethodGet, target, nil, &cur); err != nil {
-		return nil, err
+		return nil, c.classifyContextErr(parent, ctx, PhaseFetchQuery, "", err)
 	}
 	if err := checkOverwritable(&cur, q); err != nil {
 		return nil, err
@@ -128,7 +129,7 @@ func (c *Client) overwrite(ctx context.Context, q OverwriteQuery) (*SavedQuery, 
 
 	var updated savedQuery
 	if err := c.do(ctx, http.MethodPost, target, body, &updated); err != nil {
-		return nil, err
+		return nil, c.classifyContextErr(parent, ctx, PhaseOverwriteQuery, "", err)
 	}
 	return c.toSavedQuery(&updated, Overwritten)
 }

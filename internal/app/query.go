@@ -189,7 +189,7 @@ func save(ctx context.Context, client *redash.Client, p QueryParams, dataSourceI
 			AutoLimit:    autoLimit,
 		})
 		if err != nil {
-			return nil, fmt.Errorf("Redash の保存クエリを上書きできませんでした: %w", err)
+			return nil, err
 		}
 		return saved, nil
 	}
