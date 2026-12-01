@@ -400,6 +400,33 @@ decided by Redash's own permissions (groups × data sources), not by `sumiq`.
 - Clean up by filtering the Redash query list on the `sumiq` tag and archiving
   what you no longer need.
 
+### Naming and overwriting saved queries (`--name`, `--save-to`)
+
+```
+$ sumiq query -d analytics --save --name "Monthly sales" "SELECT ..."
+Saved: https://redash.example.com/queries/123 (draft)
+
+$ sumiq query -d analytics --save-to 123 "SELECT ... -- revised"
+Saved: https://redash.example.com/queries/123 (draft, 上書き)
+```
+
+- `--name <name>` sets the saved query's name instead of `sumiq: <hash>`. It
+  must be used with `--save` or `--save-to`, must not be blank, and must be at
+  most 255 characters. Reuse still requires an exact match, now on the name you
+  gave: the same name and the same SQL reuse the existing saved query, a
+  different name creates a new one.
+- `--save-to <id>` overwrites an existing saved query, identified by the Redash
+  query ID at the end of the `Saved:` URL. `--save` is not required. The SQL and
+  `apply_auto_limit` are replaced; the name changes only when `--name` is given.
+  Other query options (such as parameters) are kept, and a draft stays a draft
+  while a published query stays published (`(公開済み, 上書き)`).
+- `sumiq` refuses to overwrite, without changing anything, a query that does not
+  carry the `sumiq` tag, is archived, or uses a data source other than `-d`.
+  Redash itself only lets the owner or an admin modify a query.
+- The target is checked after the masked result has been printed, like any
+  other save. If the overwrite fails, the result is still printed and `sumiq`
+  exits non-zero.
+
 This is a convenience, not a security boundary: an agent holding the API key
 can fetch the saved query's raw results from the Redash API directly (see
 [The data source allowlist is not a security boundary](#the-data-source-allowlist-is-not-a-security-boundary)).
