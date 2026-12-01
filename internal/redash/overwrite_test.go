@@ -86,7 +86,7 @@ func TestOverwrite_RequestBody(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Overwrite: %v", err)
 	}
-	if !got.Overwritten || got.Reused || !got.IsDraft || !strings.HasSuffix(got.URL, "/queries/42") {
+	if got.Outcome != Overwritten || !got.IsDraft || !strings.HasSuffix(got.URL, "/queries/42") {
 		t.Errorf("Overwrite() = %+v", got)
 	}
 
@@ -143,7 +143,7 @@ func TestOverwrite_PublishedStaysPublished(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Overwrite: %v", err)
 	}
-	if got.IsDraft || !got.Overwritten {
+	if got.IsDraft || got.Outcome != Overwritten {
 		t.Errorf("公開済みを上書きした結果になっていません: %+v", got)
 	}
 }

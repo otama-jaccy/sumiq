@@ -336,10 +336,10 @@ func TestWriteSaved(t *testing.T) {
 		want  string
 	}{
 		{"新規", redash.SavedQuery{URL: url, IsDraft: true}, "Saved: " + url + " (draft)\n"},
-		{"再利用", redash.SavedQuery{URL: url, IsDraft: true, Reused: true}, "Saved: " + url + " (draft, 既存を再利用)\n"},
-		{"公開済みを再利用", redash.SavedQuery{URL: url, Reused: true}, "Saved: " + url + " (公開済み, 既存を再利用)\n"},
-		{"上書き", redash.SavedQuery{URL: url, IsDraft: true, Overwritten: true}, "Saved: " + url + " (draft, 上書き)\n"},
-		{"公開済みを上書き", redash.SavedQuery{URL: url, Overwritten: true}, "Saved: " + url + " (公開済み, 上書き)\n"},
+		{"再利用", redash.SavedQuery{URL: url, IsDraft: true, Outcome: redash.Reused}, "Saved: " + url + " (draft, 既存を再利用)\n"},
+		{"公開済みを再利用", redash.SavedQuery{URL: url, Outcome: redash.Reused}, "Saved: " + url + " (公開済み, 既存を再利用)\n"},
+		{"上書き", redash.SavedQuery{URL: url, IsDraft: true, Outcome: redash.Overwritten}, "Saved: " + url + " (draft, 上書き)\n"},
+		{"公開済みを上書き", redash.SavedQuery{URL: url, Outcome: redash.Overwritten}, "Saved: " + url + " (公開済み, 上書き)\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -367,7 +367,7 @@ func TestRenderThenWriteSaved_URLOnlyOnStderr(t *testing.T) {
 		state string
 	}{
 		{"新規", redash.SavedQuery{URL: url, IsDraft: true}, "draft"},
-		{"上書き", redash.SavedQuery{URL: url, Overwritten: true}, "公開済み, 上書き"},
+		{"上書き", redash.SavedQuery{URL: url, Outcome: redash.Overwritten}, "公開済み, 上書き"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

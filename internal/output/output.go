@@ -170,10 +170,10 @@ func WriteSaved(errW io.Writer, s *redash.SavedQuery) error {
 	if !s.IsDraft {
 		state = "公開済み"
 	}
-	switch {
-	case s.Overwritten:
+	switch s.Outcome {
+	case redash.Overwritten:
 		state += ", 上書き"
-	case s.Reused:
+	case redash.Reused:
 		state += ", 既存を再利用"
 	}
 	if _, err := fmt.Fprintf(errW, "Saved: %s (%s)\n", s.URL, state); err != nil {

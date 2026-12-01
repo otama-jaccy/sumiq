@@ -168,7 +168,7 @@ func Query(ctx context.Context, deps Deps, p QueryParams) error {
 	// --save-to の上書き先の検証もここで行う（実行前に検証しない理由は ADR-0018）。
 	saved, err := save(ctx, client, p, ds.ID, autoLimit)
 	if err != nil {
-		return err
+		return fmt.Errorf("結果は出力しましたが、%w", err)
 	}
 	return output.WriteSaved(deps.Err, saved)
 }
@@ -189,7 +189,7 @@ func save(ctx context.Context, client *redash.Client, p QueryParams, dataSourceI
 			AutoLimit:    autoLimit,
 		})
 		if err != nil {
-			return nil, fmt.Errorf("結果は出力しましたが、Redash の保存クエリを上書きできませんでした: %w", err)
+			return nil, fmt.Errorf("Redash の保存クエリを上書きできませんでした: %w", err)
 		}
 		return saved, nil
 	}
@@ -206,7 +206,7 @@ func save(ctx context.Context, client *redash.Client, p QueryParams, dataSourceI
 		AutoLimit:    autoLimit,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("結果は出力しましたが、Redash に保存クエリを作れませんでした: %w", err)
+		return nil, fmt.Errorf("Redash に保存クエリを作れませんでした: %w", err)
 	}
 	return saved, nil
 }

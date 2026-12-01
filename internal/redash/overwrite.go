@@ -45,6 +45,7 @@ type OverwriteQuery struct {
 }
 
 // fetchedQuery は GET /api/queries/{id} の応答のうち、上書きの判断と本文の組み立てに使うもの。
+// savedQuery と分けるのは、data_source_id と version の欠落を nil で見分けるため。
 //
 // options は丸ごと受けて送り返す。POST /api/queries/{id} は setattr で
 // options を置き換えるため（redash/handlers/base.py の update_model）、
@@ -100,9 +101,9 @@ func (c *Client) overwrite(ctx context.Context, q OverwriteQuery) (*SavedQuery, 
 		return nil, err
 	}
 
-	options := make(map[string]json.RawMessage, len(cur.Options)+1)
-	for k, v := range cur.Options {
-		options[k] = v
+	options := cur.Options
+	if options == nil {
+		options = map[string]json.RawMessage{}
 	}
 	options["apply_auto_limit"] = json.RawMessage(strconv.FormatBool(q.AutoLimit))
 
@@ -129,15 +130,7 @@ func (c *Client) overwrite(ctx context.Context, q OverwriteQuery) (*SavedQuery, 
 	if err := c.do(ctx, http.MethodPost, target, body, &updated); err != nil {
 		return nil, err
 	}
-	if updated.ID != q.ID {
-		return nil, fmt.Errorf("Redash の応答のクエリ ID が上書き先と違います: %d", updated.ID)
-	}
-	saved, err := c.toSavedQuery(&updated, false)
-	if err != nil {
-		return nil, err
-	}
-	saved.Overwritten = true
-	return saved, nil
+	return c.toSavedQuery(&updated, Overwritten)
 }
 
 // checkOverwritable は上書き先を書き換えてよいかを確かめる。
@@ -146,7 +139,7 @@ func checkOverwritable(cur *fetchedQuery, q OverwriteQuery) error {
 		return fmt.Errorf("Redash の応答のクエリ ID が上書き先と違います: %d", cur.ID)
 	}
 	if !slices.Contains(cur.Tags, q.Tag) {
-		return fmt.Errorf("%q タグが付いていないため書き換えません。sumiq が作った保存クエリだけを上書きできます", q.Tag)
+		return fmt.Errorf("%q タグが付いていないため書き換えません。%q タグの付いた保存クエリだけを上書きできます", q.Tag, q.Tag)
 	}
 	if cur.IsArchived {
 		return errors.New("アーカイブ済みのため書き換えません")
@@ -156,7 +149,7 @@ func checkOverwritable(cur *fetchedQuery, q OverwriteQuery) error {
 		if cur.DataSourceID != nil {
 			got = strconv.Itoa(*cur.DataSourceID)
 		}
-		return fmt.Errorf("データソースが違うため書き換えません（保存クエリは %s、-d は %d）", got, q.DataSourceID)
+		return fmt.Errorf("データソースが違うため書き換えません（保存クエリは %s、実行したのは %d）", got, q.DataSourceID)
 	}
 	// version を送らないと QueryResource.post は衝突を検出せずに上書きする。
 	if cur.Version == nil {
