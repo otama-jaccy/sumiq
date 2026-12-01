@@ -38,6 +38,8 @@ type SavedQuery struct {
 	IsDraft bool
 	// Reused は既存の保存クエリを返したかどうか。
 	Reused bool
+	// Overwritten は --save-to で既存の保存クエリを上書きしたかどうか。
+	Overwritten bool
 }
 
 // savedQuery は /api/queries 系の応答に含まれるクエリ1件分。
@@ -85,8 +87,11 @@ const (
 // 名前・SQL・データソース・apply_auto_limit の完全一致で照合する。SQL まで見るのは、
 // 人間が画面で SQL を書き換えた保存クエリを、別の SQL の URL として返さないため。
 func (c *Client) Save(ctx context.Context, q SaveQuery) (*SavedQuery, error) {
-	if q.Name == "" || q.Tag == "" {
-		return nil, errors.New("保存クエリの名前とタグは必須です")
+	if err := ValidateQueryName(q.Name); err != nil {
+		return nil, err
+	}
+	if q.Tag == "" {
+		return nil, errors.New("保存クエリのタグは必須です")
 	}
 	if q.DataSourceID <= 0 {
 		return nil, fmt.Errorf("data_source_id は 1 以上で指定してください: %d", q.DataSourceID)
