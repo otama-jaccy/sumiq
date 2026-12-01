@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -27,6 +28,26 @@ type QueryParams struct {
 	SQL string
 	// Save は --save。true なら結果を出した後に SQL を Redash の保存クエリにする。
 	Save bool
+	// Name は --name。nil なら名前を指定していない（空文字の指定と区別する）。
+	Name *string
+	// SaveTo は --save-to。nil なら上書きしない（0 の指定と区別する）。
+	SaveTo *int64
+}
+
+// validateSave は保存系のフラグの組み合わせを、ネットワークに出る前に確かめる。
+func (p QueryParams) validateSave() error {
+	if p.Name != nil {
+		if !p.Save && p.SaveTo == nil {
+			return errors.New("--name は --save か --save-to と一緒に指定してください")
+		}
+		if err := redash.ValidateQueryName(*p.Name); err != nil {
+			return fmt.Errorf("--name: %w", err)
+		}
+	}
+	if p.SaveTo != nil && *p.SaveTo < 1 {
+		return fmt.Errorf("--save-to には 1 以上のクエリ ID を指定してください: %d", *p.SaveTo)
+	}
+	return nil
 }
 
 // savedQueryTag は sumiq が作る保存クエリに付けるタグ。人間が一括で掃除するための目印。
@@ -37,6 +58,10 @@ const savedQueryTag = "sumiq"
 // ローカル定義のデータソースを使う場合は、実行のたびに Deps.Err へ警告を書く
 // （ADR-0003 §6）。
 func Query(ctx context.Context, deps Deps, p QueryParams) error {
+	if err := p.validateSave(); err != nil {
+		return err
+	}
+
 	resolved, err := config.Resolve(config.Options{
 		Dir:        deps.Dir,
 		Environ:    deps.Environ,
@@ -134,26 +159,59 @@ func Query(ctx context.Context, deps Deps, p QueryParams) error {
 	if err := output.Render(deps.Out, deps.Err, p.Format, masked, sum, deps.TTY); err != nil {
 		return err
 	}
-	if !p.Save {
+	if !p.Save && p.SaveTo == nil {
 		return nil
 	}
 
 	// 保存は結果を出した後に行う。保存に失敗してもマスク済みの結果は渡し、
 	// 失敗はエラーとして返して終了コードを非 0 にする。
-	saved, err := client.Save(ctx, redash.SaveQuery{
-		Name:         savedQueryName(ds.ID, p.SQL),
-		SQL:          p.SQL,
-		DataSourceID: ds.ID,
-		Tag:          savedQueryTag,
-		AutoLimit:    autoLimit,
-	})
+	// --save-to の上書き先の検証もここで行う（実行前に検証しない理由は ADR-0018）。
+	saved, err := save(ctx, client, p, ds.ID, autoLimit)
 	if err != nil {
-		return fmt.Errorf("結果は出力しましたが、Redash に保存クエリを作れませんでした: %w", err)
+		return err
 	}
 	return output.WriteSaved(deps.Err, saved)
 }
 
-// savedQueryName は保存クエリの名前を返す。名前が重複検出のキーを兼ねる。
+// save は --save-to があれば上書きし、無ければ作成または再利用する。
+func save(ctx context.Context, client *redash.Client, p QueryParams, dataSourceID int, autoLimit bool) (*redash.SavedQuery, error) {
+	if p.SaveTo != nil {
+		var name string
+		if p.Name != nil {
+			name = *p.Name
+		}
+		saved, err := client.Overwrite(ctx, redash.OverwriteQuery{
+			ID:           *p.SaveTo,
+			Name:         name,
+			SQL:          p.SQL,
+			DataSourceID: dataSourceID,
+			Tag:          savedQueryTag,
+			AutoLimit:    autoLimit,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("結果は出力しましたが、Redash の保存クエリを上書きできませんでした: %w", err)
+		}
+		return saved, nil
+	}
+
+	name := savedQueryName(dataSourceID, p.SQL)
+	if p.Name != nil {
+		name = *p.Name
+	}
+	saved, err := client.Save(ctx, redash.SaveQuery{
+		Name:         name,
+		SQL:          p.SQL,
+		DataSourceID: dataSourceID,
+		Tag:          savedQueryTag,
+		AutoLimit:    autoLimit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("結果は出力しましたが、Redash に保存クエリを作れませんでした: %w", err)
+	}
+	return saved, nil
+}
+
+// savedQueryName は --name が無いときの保存クエリの名前を返す。名前が重複検出のキーを兼ねる。
 //
 // SQL の空白は正規化しない。正規化を誤って別の SQL を同一視するより、
 // 重複した保存クエリができる方が安全。
