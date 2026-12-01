@@ -485,6 +485,8 @@ t.Cleanup(func() { close(ch) })   // 後に登録 = 先に走る
   マスクを伝播する（上の「列名の由来（別名）を辿る検査」の背景）
 - [ADR-0017](../../docs/adr/0017-save-query-for-human-review.md): `--save` で draft の保存クエリを作り、
   人間が生の結果を Redash の画面で見られるようにする
+- [ADR-0018](../../docs/adr/0018-save-query-name-and-overwrite.md): `--name` で保存クエリに名前を付け、
+  `--save-to <id>` で既存の保存クエリを上書きする
 
 設計判断を変える場合は既存 ADR を書き換えず、ステータスを `Superseded by ADR-XXXX` にして新しい ADR を立てる。
 
