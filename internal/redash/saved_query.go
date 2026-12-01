@@ -36,9 +36,21 @@ type SavedQuery struct {
 	URL string
 	// IsDraft は応答の is_draft。再利用したクエリは人間が公開済みにしていることがある。
 	IsDraft bool
-	// Reused は既存の保存クエリを返したかどうか。
-	Reused bool
+	// Outcome は作成・再利用・上書きのどれだったか。
+	Outcome SaveOutcome
 }
+
+// SaveOutcome は保存クエリをどう用意したか。
+type SaveOutcome int
+
+const (
+	// Created は新しく作った。
+	Created SaveOutcome = iota
+	// Reused は一致する既存の保存クエリを返した。
+	Reused
+	// Overwritten は指定した既存の保存クエリを上書きした。
+	Overwritten
+)
 
 // savedQuery は /api/queries 系の応答に含まれるクエリ1件分。
 //
@@ -85,8 +97,11 @@ const (
 // 名前・SQL・データソース・apply_auto_limit の完全一致で照合する。SQL まで見るのは、
 // 人間が画面で SQL を書き換えた保存クエリを、別の SQL の URL として返さないため。
 func (c *Client) Save(ctx context.Context, q SaveQuery) (*SavedQuery, error) {
-	if q.Name == "" || q.Tag == "" {
-		return nil, errors.New("保存クエリの名前とタグは必須です")
+	if err := ValidateQueryName(q.Name); err != nil {
+		return nil, err
+	}
+	if q.Tag == "" {
+		return nil, errors.New("保存クエリのタグは必須です")
 	}
 	if q.DataSourceID <= 0 {
 		return nil, fmt.Errorf("data_source_id は 1 以上で指定してください: %d", q.DataSourceID)
@@ -114,14 +129,14 @@ func (c *Client) save(ctx context.Context, q SaveQuery) (*SavedQuery, error) {
 		return nil, err
 	}
 	if existing != nil {
-		return c.toSavedQuery(existing, true)
+		return c.toSavedQuery(existing, Reused)
 	}
 
 	created, err := c.createSavedQuery(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	saved, err := c.toSavedQuery(created, false)
+	saved, err := c.toSavedQuery(created, Created)
 	if err != nil {
 		return nil, err
 	}
@@ -214,13 +229,13 @@ func (c *Client) markDraft(ctx context.Context, id int64) error {
 }
 
 // toSavedQuery は応答を SavedQuery にする。ID は数値として検証してから URL に使う。
-func (c *Client) toSavedQuery(q *savedQuery, reused bool) (*SavedQuery, error) {
+func (c *Client) toSavedQuery(q *savedQuery, outcome SaveOutcome) (*SavedQuery, error) {
 	if q.ID <= 0 {
 		return nil, fmt.Errorf("Redash の応答に保存クエリの ID がありません: %d", q.ID)
 	}
 	return &SavedQuery{
 		URL:     c.resolve("queries", strconv.FormatInt(q.ID, 10)),
 		IsDraft: q.IsDraft,
-		Reused:  reused,
+		Outcome: outcome,
 	}, nil
 }

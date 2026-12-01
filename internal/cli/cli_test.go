@@ -87,6 +87,32 @@ func TestQueryCmd_SaveFlag(t *testing.T) {
 	}
 }
 
+func TestQueryCmd_NameAndSaveToFlags(t *testing.T) {
+	parser, c := newParser(t)
+	if _, err := parser.Parse([]string{"query", "-d", "analytics", "SELECT 1"}); err != nil {
+		t.Fatalf("Parse() 失敗: %v", err)
+	}
+	if c.Query.Name != nil || c.Query.SaveTo != nil {
+		t.Errorf("--name / --save-to を付けないのに値が入っています: %v %v", c.Query.Name, c.Query.SaveTo)
+	}
+
+	parser, c = newParser(t)
+	if _, err := parser.Parse([]string{"query", "-d", "analytics", "--name", "", "--save-to", "123", "SELECT 1"}); err != nil {
+		t.Fatalf("Parse() 失敗: %v", err)
+	}
+	if c.Query.Name == nil || *c.Query.Name != "" {
+		t.Errorf("--name \"\" が未指定と区別できません: %v", c.Query.Name)
+	}
+	if c.Query.SaveTo == nil || *c.Query.SaveTo != 123 {
+		t.Errorf("--save-to が詰め替わっていません: %v", c.Query.SaveTo)
+	}
+
+	parser, _ = newParser(t)
+	if _, err := parser.Parse([]string{"query", "-d", "analytics", "--save-to", "abc", "SELECT 1"}); err == nil {
+		t.Error("--save-to abc を受け付けました")
+	}
+}
+
 func TestQueryCmd_Run_DelegatesToApp(t *testing.T) {
 	// Run() が詰め替えのみで internal/app に処理を委ねていることを、
 	// 設定が無い状態でのエラーが app.Query 由来であることから確認する。

@@ -159,6 +159,7 @@ func cellAt(row redash.Row, i int) any {
 // WriteSaved は保存クエリの URL をマスクサマリの続きとして errW に書く。
 //
 //	Saved: https://redash.example.com/queries/123 (draft, 既存を再利用)
+//	Saved: https://redash.example.com/queries/123 (公開済み, 上書き)
 //
 // stdout に混ぜないのは、stdout をデータだけに保つため（ADR-0004）。
 func WriteSaved(errW io.Writer, s *redash.SavedQuery) error {
@@ -169,7 +170,10 @@ func WriteSaved(errW io.Writer, s *redash.SavedQuery) error {
 	if !s.IsDraft {
 		state = "公開済み"
 	}
-	if s.Reused {
+	switch s.Outcome {
+	case redash.Overwritten:
+		state += ", 上書き"
+	case redash.Reused:
 		state += ", 既存を再利用"
 	}
 	if _, err := fmt.Fprintf(errW, "Saved: %s (%s)\n", s.URL, state); err != nil {

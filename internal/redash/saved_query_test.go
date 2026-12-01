@@ -118,7 +118,7 @@ func TestSave_CreatesDraftWithTag(t *testing.T) {
 			t.Errorf("作成リクエストの %s = %v, want %v", k, body[k], v)
 		}
 	}
-	if !got.IsDraft || got.Reused {
+	if !got.IsDraft || got.Outcome != Created {
 		t.Errorf("Save() = %+v", got)
 	}
 	if !strings.HasSuffix(got.URL, "/queries/123") {
@@ -212,7 +212,7 @@ func TestSave_ReusesExisting(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	if !strings.HasSuffix(got.URL, "/queries/12") || !got.Reused || got.IsDraft {
+	if !strings.HasSuffix(got.URL, "/queries/12") || got.Outcome != Reused || got.IsDraft {
 		t.Errorf("Save() = %+v, want ID 12 を再利用（公開済み）", got)
 	}
 	for _, p := range f.paths() {
@@ -239,7 +239,7 @@ func TestSave_PagesUntilCount(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	if !strings.HasSuffix(got.URL, "/queries/77") || !got.Reused {
+	if !strings.HasSuffix(got.URL, "/queries/77") || got.Outcome != Reused {
 		t.Errorf("2ページ目の既存クエリを再利用していません: %+v", got)
 	}
 	if len(f.listQuery) != 2 {
