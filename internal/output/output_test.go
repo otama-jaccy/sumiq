@@ -338,6 +338,8 @@ func TestWriteSaved(t *testing.T) {
 		{"新規", redash.SavedQuery{URL: url, IsDraft: true}, "Saved: " + url + " (draft)\n"},
 		{"再利用", redash.SavedQuery{URL: url, IsDraft: true, Reused: true}, "Saved: " + url + " (draft, 既存を再利用)\n"},
 		{"公開済みを再利用", redash.SavedQuery{URL: url, Reused: true}, "Saved: " + url + " (公開済み, 既存を再利用)\n"},
+		{"上書き", redash.SavedQuery{URL: url, IsDraft: true, Overwritten: true}, "Saved: " + url + " (draft, 上書き)\n"},
+		{"公開済みを上書き", redash.SavedQuery{URL: url, Overwritten: true}, "Saved: " + url + " (公開済み, 上書き)\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -359,17 +361,29 @@ func TestRenderThenWriteSaved_URLOnlyOnStderr(t *testing.T) {
 	res := result([]string{"id"}, []any{"1"})
 	sum := mask.Summary{Columns: []mask.ColumnMask{{Name: "id", Method: config.MaskNone}}}
 
-	var out, errW bytes.Buffer
-	if err := Render(&out, &errW, JSON, res, sum, false); err != nil {
-		t.Fatalf("Render: %v", err)
+	tests := []struct {
+		name  string
+		saved redash.SavedQuery
+		state string
+	}{
+		{"新規", redash.SavedQuery{URL: url, IsDraft: true}, "draft"},
+		{"上書き", redash.SavedQuery{URL: url, Overwritten: true}, "公開済み, 上書き"},
 	}
-	if err := WriteSaved(&errW, &redash.SavedQuery{URL: url, IsDraft: true}); err != nil {
-		t.Fatalf("WriteSaved: %v", err)
-	}
-	if strings.Contains(out.String(), url) {
-		t.Errorf("stdout に URL が混ざっています: %s", out.String())
-	}
-	if !strings.HasSuffix(errW.String(), "Rows: 1\nSaved: "+url+" (draft)\n") {
-		t.Errorf("stderr のサマリの後ろに URL がありません: %q", errW.String())
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var out, errW bytes.Buffer
+			if err := Render(&out, &errW, JSON, res, sum, false); err != nil {
+				t.Fatalf("Render: %v", err)
+			}
+			if err := WriteSaved(&errW, &tt.saved); err != nil {
+				t.Fatalf("WriteSaved: %v", err)
+			}
+			if strings.Contains(out.String(), url) || strings.Contains(out.String(), "上書き") {
+				t.Errorf("stdout に保存クエリの行が混ざっています: %s", out.String())
+			}
+			if !strings.HasSuffix(errW.String(), "Rows: 1\nSaved: "+url+" ("+tt.state+")\n") {
+				t.Errorf("stderr のサマリの後ろに URL がありません: %q", errW.String())
+			}
+		})
 	}
 }
