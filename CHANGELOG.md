@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.1.0](https://github.com/otama-jaccy/sumiq/compare/v1.0.0...v1.1.0) (2026-12-01)
+
+
+### Features
+
+* **output:** 上書きした保存クエリを (draft, 上書き) / (公開済み, 上書き) と出す ([ae20a70](https://github.com/otama-jaccy/sumiq/commit/ae20a70e5e504ecc7215bd966a045e76ff6f1763)), closes [#52](https://github.com/otama-jaccy/sumiq/issues/52)
+* **query:** --name で保存クエリに名前を付け、--save-to で既存の保存クエリを上書きする ([56d6b76](https://github.com/otama-jaccy/sumiq/commit/56d6b7630b337548a81a73899ea7c4ade2b10664))
+* **query:** --name と --save-to を追加する ([5f9817c](https://github.com/otama-jaccy/sumiq/commit/5f9817c3d2f6832f61268e17599dd71247debb65)), closes [#52](https://github.com/otama-jaccy/sumiq/issues/52)
+* **redash:** 既存の保存クエリを ID で上書きする Client.Overwrite を追加 ([3bfe9c9](https://github.com/otama-jaccy/sumiq/commit/3bfe9c94e0f1ec6f74809f878a0841e900b71f06)), closes [#52](https://github.com/otama-jaccy/sumiq/issues/52)
+
+
+### Bug Fixes
+
+* **redash:** --save-to の上書きで version による衝突検出をやめる ([eb29fd2](https://github.com/otama-jaccy/sumiq/commit/eb29fd2e44c57302d8ed5bf26851b175fe9662e9))
+* 上書き先の取得の打ち切りを別の段にし、エラー文言の重複をなくす ([a228dcf](https://github.com/otama-jaccy/sumiq/commit/a228dcf7babf4689a38393313d992e43d779a88b)), closes [#52](https://github.com/otama-jaccy/sumiq/issues/52)
+
 ## 1.0.0 (2026-10-02)
 
 
