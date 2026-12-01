@@ -45,7 +45,7 @@ type OverwriteQuery struct {
 }
 
 // fetchedQuery は GET /api/queries/{id} の応答のうち、上書きの判断と本文の組み立てに使うもの。
-// savedQuery と分けるのは、data_source_id と version の欠落を nil で見分けるため。
+// savedQuery と分けるのは、data_source_id の欠落を nil で見分けるため。
 //
 // options は丸ごと受けて送り返す。POST /api/queries/{id} は setattr で
 // options を置き換えるため（redash/handlers/base.py の update_model）、
@@ -55,7 +55,6 @@ type fetchedQuery struct {
 	DataSourceID *int                       `json:"data_source_id"`
 	IsArchived   bool                       `json:"is_archived"`
 	Tags         []string                   `json:"tags"`
-	Version      *int                       `json:"version"`
 	Options      map[string]json.RawMessage `json:"options"`
 }
 
@@ -115,13 +114,11 @@ func (c *Client) overwrite(parent, ctx context.Context, q OverwriteQuery) (*Save
 		// data_source_id は変えないが送る。送ったときだけ QueryResource.post が
 		// require_access(not_view_only) を確かめ、作成時と同じ権限が要るようになる。
 		DataSourceID int `json:"data_source_id"`
-		Version      int `json:"version"`
 	}{
 		Name:         q.Name,
 		Query:        q.SQL,
 		Options:      options,
 		DataSourceID: q.DataSourceID,
-		Version:      *cur.Version,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("リクエストを組み立てられませんでした: %w", err)
@@ -152,22 +149,16 @@ func checkOverwritable(cur *fetchedQuery, q OverwriteQuery) error {
 		}
 		return fmt.Errorf("データソースが違うため書き換えません（保存クエリは %s、実行したのは %d）", got, q.DataSourceID)
 	}
-	// version を送らないと QueryResource.post は衝突を検出せずに上書きする。
-	if cur.Version == nil {
-		return errors.New("Redash の応答に version が無く、衝突を検出できないため書き換えません")
-	}
 	return nil
 }
 
-// explainOverwriteErr は 404 / 403 / 409 に理由を添える。型は %w で残す。
+// explainOverwriteErr は 404 / 403 に理由を添える。型は %w で残す。
 func explainOverwriteErr(err error) error {
 	var apiErr *APIError
 	var authErr *AuthError
 	switch {
 	case errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound:
 		return fmt.Errorf("その ID の保存クエリがありません: %w", err)
-	case errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusConflict:
-		return fmt.Errorf("取得してから更新するまでの間に、保存クエリが他で更新されました。上書きしていません: %w", err)
 	case errors.As(err, &authErr) && authErr.StatusCode == http.StatusForbidden:
 		return fmt.Errorf("書き換える権限がありません。持ち主か admin で、データソースに書き込める必要があります: %w", err)
 	default:

@@ -426,6 +426,9 @@ Saved: https://redash.example.com/queries/123 (draft, 上書き)
   `sumiq` does not check who owns the query: Redash lets the owner or an admin
   modify it, so with an admin API key `--save-to` can overwrite another user's
   `sumiq`-tagged query.
+- `sumiq` does not detect conflicting edits. If someone edited the query in
+  the Redash UI since `sumiq` last wrote it, `--save-to` replaces their SQL
+  without warning.
 - The target is checked after the masked result has been printed, like any
   other save. If the overwrite fails, the result is still printed and `sumiq`
   exits non-zero.

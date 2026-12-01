@@ -97,8 +97,8 @@ func TestOverwrite_RequestBody(t *testing.T) {
 	if body["query"] != "SELECT 2" {
 		t.Errorf("query = %v", body["query"])
 	}
-	if body["version"] != float64(7) {
-		t.Errorf("取得時の version を送っていません: %v", body["version"])
+	if _, ok := body["version"]; ok {
+		t.Errorf("version を送っています: %v", body["version"])
 	}
 	if body["data_source_id"] != float64(3) {
 		t.Errorf("data_source_id = %v", body["data_source_id"])
@@ -171,7 +171,6 @@ func TestOverwrite_RefusesWithoutWriting(t *testing.T) {
 		{"アーカイブ済み", func(q map[string]any) { q["is_archived"] = true }, "アーカイブ済み"},
 		{"データソース違い", func(q map[string]any) { q["data_source_id"] = 4 }, "データソースが違う"},
 		{"データソース無し", func(q map[string]any) { q["data_source_id"] = nil }, "データソースが違う"},
-		{"version 無し", func(q map[string]any) { delete(q, "version") }, "version"},
 		{"ID 違い", func(q map[string]any) { q["id"] = 43 }, "ID が上書き先と違います"},
 	}
 	for _, tt := range tests {
@@ -208,8 +207,6 @@ func TestOverwrite_HTTPErrors(t *testing.T) {
 			"auth", http.StatusForbidden, "権限がありません"},
 		{"更新が 403", respond(http.StatusOK, existingQueryJSON(nil)), respond(http.StatusForbidden, `{"message":"forbidden"}`),
 			"auth", http.StatusForbidden, "権限がありません"},
-		{"更新が 409", respond(http.StatusOK, existingQueryJSON(nil)), respond(http.StatusConflict, `{"message":"Conflict"}`),
-			"api", http.StatusConflict, "上書きしていません"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
